@@ -1,0 +1,13 @@
+{
+  "name": "qa-agent",
+  "version": "1.0.0",
+  "description": "Composable QA agent for AI coding assistants — installs multi-specialist QA capabilities into any project",
+  "type": "module",
+  "bin": {
+    "qa-agent": "./bin/init.mjs"
+  },
+  "keywords": ["qa", "testing", "audit", "accessibility", "security", "claude", "cursor", "windsurf", "copilot"],
+  "author": "arozumenko",
+  "license": "Apache-2.0",
+  "repository": "github:onetest-ai/qa-agent"
+}

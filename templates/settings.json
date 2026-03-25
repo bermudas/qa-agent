@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash *chrome-launcher.sh*)",
+      "Bash(node *cdp.mjs*)",
+      "Bash(curl *)",
+      "Bash(mkdir -p reports)",
+      "Bash(mkdir -p tests)"
+    ]
+  }
+}

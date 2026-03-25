@@ -1,0 +1,15 @@
+node_modules/
+
+# QA Reports (generated output)
+reports/*.html
+reports/*.log
+reports/*.txt
+
+# Generated tests runtime
+tests/__pycache__/
+
+# MCP config (may contain local paths)
+.mcp.json
+
+# OS
+.DS_Store
