@@ -39,10 +39,10 @@ Overwrites agent + skills. Preserves settings and .gitignore.
 
 ## Getting Started
 
-After installation, onboard the agent to your product:
+After installation, start the QA agent and onboard it to your product:
 
-```
-claude
+```bash
+claude --agent qa
 > /qa-init
 ```
 
@@ -65,7 +65,8 @@ Re-run `/qa-init` anytime the product changes significantly. It merges new info 
 
 ## Usage
 
-```
+```bash
+claude --agent qa                   # Start the QA agent
 > /qa-init                          # Onboard to the product (do this first)
 > audit https://example.com         # Multi-specialist bug analysis
 > reproduce issue #42               # Confirm and document a bug report

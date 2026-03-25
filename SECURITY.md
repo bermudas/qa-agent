@@ -2,9 +2,8 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in qa-agent, please report it responsibly through one of the following channels:
+If you discover a security vulnerability in qa-agent, please report it responsibly:
 
-- **Email:** security@onetest.ai
 - **GitHub Security Advisories:** [Report a vulnerability](https://github.com/onetest-ai/qa-agent/security/advisories/new)
 
 Please include a clear description of the issue, steps to reproduce, and any relevant logs or screenshots. Do not open a public issue for security vulnerabilities.
