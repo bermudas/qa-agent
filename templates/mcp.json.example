@@ -65,9 +65,10 @@
     },
     "test-management": {
       "type": "http",
-      "url": "https://tms.onetest.ai/api/test-management/mcp",
+      "url": "https://tms.onetest.ai/mcp/test-management",
       "headers": {
-        "Authorization": "Bearer YOUR_API_KEY"
+        "Authorization": "Bearer YOUR_OCTO_API_KEY",
+        "X-Project-Id": "YOUR_PROJECT_ID"
       }
     }
   }

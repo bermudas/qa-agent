@@ -22,16 +22,17 @@ Uses OneTest MCP tools — requires the `test-management` MCP server configured.
   "mcpServers": {
     "test-management": {
       "type": "http",
-      "url": "https://tms.onetest.ai/api/test-management/mcp",
+      "url": "https://tms.onetest.ai/mcp/test-management",
       "headers": {
-        "Authorization": "Bearer <YOUR_API_KEY>"
+        "Authorization": "Bearer <YOUR_OCTO_API_KEY>",
+        "X-Project-Id": "<YOUR_PROJECT_ID>"
       }
     }
   }
 }
 ```
 
-Get the API key from **tms.onetest.ai → Settings → API Keys**. Add this block
+Get the API key from **tms.onetest.ai → Settings → API Keys** (or run `npx github:onetest-ai/qa-agent init` and choose "Connect via browser" for automatic setup). Add this block
 to `.mcp.json` in the project root, then restart Claude Code.
 
 ## Capabilities

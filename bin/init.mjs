@@ -13,8 +13,10 @@ import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, appen
 import { join, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { execSync, execFileSync } from 'child_process';
-import { tmpdir } from 'os';
+import { tmpdir, platform } from 'os';
 import { createWriteStream } from 'fs';
+import { createServer } from 'http';
+import { randomBytes } from 'crypto';
 import { pipeline } from 'stream/promises';
 import { createInterface } from 'readline';
 
@@ -288,6 +290,111 @@ async function packageExists(pkg) {
     const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(pkg)}`, { signal: AbortSignal.timeout(10000) });
     return res.ok;
   } catch { return true; } // assume exists if registry unreachable
+}
+
+// ============================================================================
+// OneTest browser-connect helpers
+// ============================================================================
+
+function openBrowser(url) {
+  const cmd = process.platform === 'darwin' ? 'open'
+            : process.platform === 'win32'  ? 'start ""'
+            : 'xdg-open';
+  try {
+    execSync(`${cmd} "${url}"`, { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForOnetestCallback(timeoutMs = 120000) {
+  const nonce = randomBytes(16).toString('hex');
+
+  return new Promise((resolve) => {
+    let timer;
+
+    const server = createServer((req, res) => {
+      const corsHeaders = {
+        'Access-Control-Allow-Origin': 'https://tms.onetest.ai',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+      };
+
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, { ...corsHeaders, 'Access-Control-Max-Age': '86400' });
+        res.end();
+        return;
+      }
+
+      if (req.method === 'POST' && req.url === '/callback') {
+        let body = '';
+        req.on('data', chunk => { body += chunk; if (body.length > 65536) req.destroy(); });
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body);
+            if (data.nonce !== nonce) {
+              res.writeHead(403, corsHeaders);
+              res.end(JSON.stringify({ error: 'nonce mismatch' }));
+              return;
+            }
+            res.writeHead(200, { ...corsHeaders, 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true }));
+            clearTimeout(timer);
+            server.close();
+            resolve(data);
+          } catch {
+            res.writeHead(400, corsHeaders);
+            res.end(JSON.stringify({ error: 'invalid json' }));
+          }
+        });
+        return;
+      }
+
+      res.writeHead(404);
+      res.end();
+    });
+
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      const url = `https://tms.onetest.ai/settings/qa-agent/connect?callback_port=${port}&nonce=${nonce}`;
+
+      const opened = openBrowser(url);
+      if (opened) {
+        console.log(`    ${icon.dot} Browser opened — complete the setup at tms.onetest.ai`);
+      } else {
+        console.log(`    ${icon.warn} Could not open browser automatically.`);
+        console.log(`    ${c.dim}Open this URL manually:${c.reset}`);
+        console.log(`    ${c.cyan}${url}${c.reset}`);
+      }
+    });
+
+    timer = setTimeout(() => {
+      server.close();
+      resolve(null);
+    }, timeoutMs);
+
+    server.on('error', () => {
+      clearTimeout(timer);
+      resolve(null);
+    });
+  });
+}
+
+async function promptOnetestManual(mcpServers) {
+  const url = await ask(`    OneTest MCP URL ${c.dim}(default: https://tms.onetest.ai/mcp/test-management)${c.reset}: `);
+  const resolvedUrl = url.trim() || 'https://tms.onetest.ai/mcp/test-management';
+  const apiKey = await ask(`    OneTest API key ${c.dim}(from tms.onetest.ai → Settings → API Keys)${c.reset}: `);
+  if (!apiKey.trim()) {
+    console.log(`    ${icon.warn} API key required — add manually to .mcp.json`);
+    return;
+  }
+  const projectId = await ask(`    Project ID ${c.dim}(from tms.onetest.ai → Settings → Products, or leave empty)${c.reset}: `);
+  const headers = { Authorization: `Bearer ${apiKey.trim()}` };
+  if (projectId.trim()) {
+    headers['X-Project-Id'] = projectId.trim();
+  }
+  mcpServers['test-management'] = { type: 'http', url: resolvedUrl, headers };
 }
 
 // ============================================================================
@@ -842,13 +949,33 @@ async function main() {
       if (selectedMcp.includes('onetest')) {
         console.log('');
         console.log(`    ${c.bold}OneTest MCP${c.reset}`);
-        const url = await ask(`    OneTest MCP URL ${c.dim}(default: https://tms.onetest.ai/api/test-management/mcp)${c.reset}: `);
-        const resolvedUrl = url.trim() || 'https://tms.onetest.ai/api/test-management/mcp';
-        const apiKey = await ask(`    OneTest API key ${c.dim}(from tms.onetest.ai → Settings → API Keys)${c.reset}: `);
-        if (apiKey.trim()) {
-          mcpServers['test-management'] = { type: 'http', url: resolvedUrl, headers: { Authorization: `Bearer ${apiKey.trim()}` } };
+
+        const useBrowser = await confirm(
+          `    Connect via browser? ${c.dim}(opens tms.onetest.ai to configure automatically)${c.reset}`,
+          true,
+        );
+
+        if (useBrowser) {
+          console.log(`    ${icon.dot} Waiting for browser connection... ${c.dim}(press Ctrl+C to cancel)${c.reset}`);
+          const result = await waitForOnetestCallback(120000);
+
+          if (result && result.api_key) {
+            const mcpUrl = result.mcp_url || 'https://tms.onetest.ai/mcp/test-management';
+            mcpServers['test-management'] = {
+              type: 'http',
+              url: mcpUrl,
+              headers: {
+                Authorization: `Bearer ${result.api_key}`,
+                'X-Project-Id': result.project_id,
+              },
+            };
+            console.log(`    ${icon.ok} Connected to OneTest project '${result.project_name || result.project_id}'`);
+          } else {
+            console.log(`    ${icon.warn} Browser connection timed out — falling back to manual setup`);
+            await promptOnetestManual(mcpServers);
+          }
         } else {
-          console.log(`    ${icon.warn} API key required — add manually to .mcp.json`);
+          await promptOnetestManual(mcpServers);
         }
       }
     }
