@@ -69,10 +69,22 @@ function banner() {
 }
 
 // --- Readline helpers ---
-const rl = createInterface({ input: process.stdin, output: process.stdout });
+// Lazy-init: selectMany needs exclusive raw-mode control of stdin.
+// A persistent readline would receive raw keypresses and desync its
+// internal paused flag, causing subsequent rl.question() to hang.
+let rl = null;
+
+function ensureRL() {
+  if (!rl) rl = createInterface({ input: process.stdin, output: process.stdout });
+  return rl;
+}
+
+function closeRL() {
+  if (rl) { rl.close(); rl = null; }
+}
 
 function ask(question) {
-  return new Promise(resolve => rl.question(question, resolve));
+  return new Promise(resolve => ensureRL().question(question, resolve));
 }
 
 async function confirm(question, defaultYes = true) {
@@ -84,6 +96,9 @@ async function confirm(question, defaultYes = true) {
 
 async function selectMany(title, items) {
   if (items.length === 0) return [];
+
+  // Close readline so it doesn't conflict with raw-mode stdin
+  closeRL();
 
   console.log(`  ${c.bold}${title}${c.reset}`);
   console.log(`  ${c.dim}↑↓ navigate · space toggle · a all · n none · enter confirm${c.reset}`);
@@ -773,7 +788,7 @@ async function main() {
 
     if (selectedTargets.length === 0) {
       console.log(`\n    ${icon.warn} No targets selected — nothing to install.`);
-      rl.close();
+      closeRL();
       return;
     }
   }
@@ -1092,7 +1107,7 @@ async function main() {
   if (selectedTargets.includes('copilot'))  console.log(`    ${c.dim}Copilot picks up instructions automatically${c.reset}`);
   console.log('');
 
-  rl.close();
+  closeRL();
 }
 
 main().catch(err => {
