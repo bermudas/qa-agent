@@ -539,12 +539,23 @@ async function promptEnvCredentials(selectedMcp, mcpServers, mcpDefs) {
 // ============================================================================
 
 async function installClaudeCode(allSkills, mcpServers) {
-  // Agent
-  installComponent(
-    join(rootDir, 'agents', 'qa'),
-    join(cwd, '.claude', 'agents', 'qa'),
-    '.claude/agents/qa/',
-  );
+  // Agent — Claude Code expects flat .md files at .claude/agents/<name>.md.
+  // Install AGENT.md as qa.md and put references in qa/references/ alongside it.
+  const agentSrc     = join(rootDir, 'agents', 'qa', 'AGENT.md');
+  const agentDest    = join(cwd, '.claude', 'agents', 'qa.md');
+  const refSrc       = join(rootDir, 'agents', 'qa', 'references');
+  const refDest      = join(cwd, '.claude', 'agents', 'qa', 'references');
+
+  if (update || !existsSync(agentDest)) {
+    mkdirSync(dirname(agentDest), { recursive: true });
+    // Rewrite relative reference paths to match the new layout
+    const content = readFileSync(agentSrc, 'utf8').replace(/\breferences\//g, 'qa/references/');
+    writeFileSync(agentDest, content);
+    console.log(`    ${update && existsSync(agentDest) ? icon.up : icon.add} .claude/agents/qa.md`);
+  } else {
+    console.log(`    ${icon.skip} .claude/agents/qa.md ${c.dim}(exists)${c.reset}`);
+  }
+  installComponent(refSrc, refDest, '.claude/agents/qa/references/');
 
   // browser-verify
   const bvDest = join(cwd, '.claude', 'skills', 'browser-verify');
